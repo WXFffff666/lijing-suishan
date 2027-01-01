@@ -1,0 +1,61 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-serif-cn: "STKaiti", "KaiTi", "Songti SC", "Noto Serif SC", "Source Han Serif SC", Georgia, serif;
+    --font-sans-cn: ui-sans-serif, -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  }
+
+  html,
+  body,
+  #root {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    height: 100dvh;
+    overflow: hidden;
+    font-family: var(--font-sans-cn);
+    -webkit-font-smoothing: antialiased;
+    user-select: none;
+  }
+}
+
+.font-brush {
+  font-family: var(--font-serif-cn);
+}
+
+.paper-panel {
+  background: rgba(248, 243, 232, 0.88);
+  border: 1px solid rgba(72, 66, 54, 0.16);
+  box-shadow: 0 10px 30px rgba(34, 30, 22, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.65);
+  backdrop-filter: blur(12px);
+  color: #242b28;
+}
+
+.paper-panel-dark {
+  background: rgba(18, 26, 37, 0.86);
+  border: 1px solid rgba(235, 210, 158, 0.18);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 234, 188, 0.07);
+  backdrop-filter: blur(12px);
+  color: #f2e8d4;
+}
+
+.vermilion-seal {
+  background: linear-gradient(180deg, #c64232 0%, #a83022 100%);
+  color: #fbf0da;
+  border: 1px solid rgba(255, 222, 168, 0.55);
+  box-shadow: inset 0 0 0 1px rgba(255, 234, 198, 0.35), 0 3px 10px rgba(168, 48, 34, 0.25);
+}
+
+/* Custom minimal scrollbar for modal lists */
+.ink-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+.ink-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.ink-scroll::-webkit-scrollbar-thumb {
+  background: rgba(112, 102, 86, 0.28);
+  border-radius: 9999px;
+}
