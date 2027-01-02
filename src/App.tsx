@@ -66,7 +66,7 @@ import { BoardCanvas, type CameraHandle } from '@/render/BoardCanvas';
 type ActiveModal = 'none' | 'new' | 'export' | 'gallery' | 'help' | 'gameover';
 
 function bootInitialState(): GameState {
-  // 1. Respect shared URL parameters (?seed=...&mode=...)
+  // 1. Respect shared URL parameters (?seed=...&mode=...). Matching saves resume rather than reset.
   if (typeof window !== 'undefined') {
     const params = new URLSearchParams(window.location.search);
     const urlSeed = params.get('seed')?.trim();
@@ -76,6 +76,8 @@ function bootInitialState(): GameState {
         urlMode === 'daily' || urlMode === 'zen' || urlMode === 'classic'
           ? urlMode
           : 'classic';
+      const saved = loadGameState();
+      if (saved?.seed === urlSeed && saved.mode === mode) return saved;
       return createInitialState({ seed: urlSeed, mode });
     }
   }
@@ -105,6 +107,27 @@ export const App: React.FC = () => {
   const [bannerDismissed, setBannerDismissed] = useState(false);
 
   const cameraRef = useRef<CameraHandle | null>(null);
+  const topHudRef = useRef<HTMLDivElement | null>(null);
+  const handHudRef = useRef<HTMLElement | null>(null);
+  const [hud, setHud] = useState({ top: 180, bottom: 130, compact: false });
+
+  // Measure the actual wrapping toolbars instead of guessing fixed top offsets.
+  // At 320px the two tool rows + season row otherwise sit underneath the ledger.
+  useEffect(() => {
+    if (immersive) return;
+    const update = () => {
+      const top = Math.ceil((topHudRef.current?.getBoundingClientRect().bottom ?? 172) + 8);
+      const bottom = Math.ceil(window.innerHeight - (handHudRef.current?.getBoundingClientRect().top ?? window.innerHeight - 120) + 8);
+      const compact = window.innerWidth < 1024;
+      setHud(prev => prev.top === top && prev.bottom === bottom && prev.compact === compact ? prev : { top, bottom, compact });
+    };
+    const observer = new ResizeObserver(update);
+    if (topHudRef.current) observer.observe(topHudRef.current);
+    if (handHudRef.current) observer.observe(handHudRef.current);
+    window.addEventListener('resize', update);
+    update();
+    return () => { observer.disconnect(); window.removeEventListener('resize', update); };
+  }, [immersive]);
   const prevGameOverRef = useRef(state.gameOver);
 
   const seasonMeta = SEASON_META[state.season];
@@ -125,6 +148,14 @@ export const App: React.FC = () => {
   // Persist game state on changes
   useEffect(() => {
     saveGameState(state);
+    // A shared seed is a one-time selection, not an instruction to wipe the
+    // current session on every reload. Preserve unrelated query parameters.
+    const url = new URL(window.location.href);
+    if (url.searchParams.get('seed')?.trim()) {
+      url.searchParams.delete('seed');
+      url.searchParams.delete('mode');
+      window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
+    }
   }, [state]);
 
   // Open end-of-scroll celebration modal once when gameOver transitions false -> true
@@ -303,7 +334,7 @@ export const App: React.FC = () => {
       {!immersive && (
         <>
           {/* UNIFIED RESPONSIVE TOP BAR: never collides at tablet or mobile widths */}
-          <div className="pointer-events-none fixed inset-x-3 top-3 z-20 flex flex-wrap items-start justify-between gap-2 sm:inset-x-4 sm:top-4">
+          <div ref={topHudRef} className="pointer-events-none fixed inset-x-3 top-3 z-20 flex flex-wrap items-start justify-between gap-2 sm:inset-x-4 sm:top-4">
             {/* TOP-LEFT: Title Cartouche & Live Derived Stats */}
             <header className="flex max-w-full flex-col gap-2">
               <div className={`${panelClass} pointer-events-auto flex flex-wrap items-center gap-3 rounded-2xl px-4 py-2.5`}>
@@ -318,7 +349,7 @@ export const App: React.FC = () => {
                         漓境 · 岁山
                       </h1>
                       <span
-                        className={`rounded-full px-2 py-0.5 font-mono text-[10px] ${
+                        className={`max-w-[94px] truncate rounded-full px-2 py-0.5 font-mono text-[10px] sm:max-w-[160px] ${
                           isDark ? 'bg-amber-200/12 text-amber-200' : 'bg-emerald-950/8 text-emerald-950/80'
                         }`}
                       >
@@ -503,7 +534,7 @@ export const App: React.FC = () => {
               </div>
 
               {/* Compact season row on tablet / mobile */}
-              <div className={`${panelClass} pointer-events-auto flex items-center gap-0.5 rounded-xl p-1 xl:hidden`}>
+              <div className={`${panelClass} pointer-events-auto flex max-w-full flex-wrap items-center justify-end gap-0.5 rounded-xl p-1 xl:hidden`}>
                 {SEASON_ORDER.map((sid) => {
                   const active = state.season === sid;
                   return (
@@ -519,6 +550,11 @@ export const App: React.FC = () => {
                     </button>
                   );
                 })}
+                <div className="ml-1 flex items-center gap-0.5 border-l border-current/15 pl-1 lg:hidden">
+                  <button type="button" aria-label="放大画卷" onClick={() => cameraRef.current?.zoomBy(1.18)} className="rounded px-2 py-1 text-xs">+</button>
+                  <button type="button" aria-label="缩小画卷" onClick={() => cameraRef.current?.zoomBy(1 / 1.18)} className="rounded px-2 py-1 text-xs">−</button>
+                  <button type="button" aria-label="全景归位居中" onClick={() => cameraRef.current?.resetView()} className="rounded px-1.5 py-1"><CenterIcon className="h-3.5 w-3.5" /></button>
+                </div>
               </div>
             </nav>
           </div>
@@ -527,7 +563,8 @@ export const App: React.FC = () => {
           {ledgerOpen && (
             <aside
               aria-label="山水风物志"
-              className={`${panelClass} ink-scroll fixed top-36 right-3 z-20 max-h-[calc(100dvh-280px)] w-64 overflow-y-auto rounded-2xl p-3.5 text-xs sm:right-4 xl:top-20 xl:max-h-[calc(100dvh-225px)]`}
+              className={`${panelClass} ink-scroll fixed right-3 z-20 w-64 max-w-[calc(100vw-24px)] overflow-y-auto rounded-2xl p-3.5 text-xs sm:right-4`}
+              style={{ top: hud.top, maxHeight: `max(72px, calc(100dvh - ${hud.top + hud.bottom}px))` }}
             >
               <div className="mb-2 flex items-center justify-between">
                 <span className="font-brush text-sm font-semibold tracking-wider">山水风物志</span>
@@ -672,7 +709,7 @@ export const App: React.FC = () => {
           )}
 
           {/* BOTTOM-LEFT: Selected Tile Inspector Card & Camera Controls */}
-          <div className="pointer-events-none fixed bottom-4 left-3 z-20 flex flex-col gap-2 sm:left-4">
+          <div className="pointer-events-none fixed bottom-4 left-3 z-20 flex flex-col gap-2 sm:left-4" style={hud.compact ? { bottom: hud.bottom } : undefined}>
             {selectedTile && (
               <div className={`${panelClass} pointer-events-auto max-w-xs rounded-2xl px-3.5 py-2.5 text-xs`}>
                 <div className="flex items-center justify-between gap-3">
@@ -733,7 +770,7 @@ export const App: React.FC = () => {
           </div>
 
           {/* BOTTOM-CENTER: Hand Tray & Upcoming Queue */}
-          <footer className="pointer-events-none fixed inset-x-0 bottom-3 z-20 flex flex-col items-center gap-2 px-3 sm:bottom-4">
+          <footer ref={handHudRef} className="pointer-events-none fixed inset-x-0 bottom-3 z-20 flex flex-col items-center gap-2 px-3 sm:bottom-4">
             {/* Live hover preview bar (identical math to actual move) */}
             {hoverPreview && hoverPreview.valid && (
               <div

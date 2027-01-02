@@ -606,6 +606,7 @@ export const BoardCanvas: React.FC<BoardCanvasProps> = ({
   };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!e.isPrimary) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     dragRef.current = {
       active: true,
@@ -691,6 +692,9 @@ export const BoardCanvas: React.FC<BoardCanvasProps> = ({
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
+      onPointerCancel={(e) => {
+        if (dragRef.current.pointerId === e.pointerId) dragRef.current.active = false;
+      }}
       onPointerLeave={() => {
         hoverCoordRef.current = null;
         lastReportedHoverKey.current = '';
